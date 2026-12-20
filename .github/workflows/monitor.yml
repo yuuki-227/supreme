@@ -1,0 +1,80 @@
+name: Supreme Restock Monitor
+
+on:
+  schedule:
+    # 5分ごとに起動し、1回あたり約4分間・30秒おきに連続チェック
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      demo:
+        description: "デモ通知をテスト送信する（true / false）"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: supreme-restock-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore previous stock state
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: supreme-state-${{ github.run_id }}
+          restore-keys: |
+            supreme-state-
+
+      - name: Run restock monitor (30s loop + auto update drops.json)
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ "${{ github.event.inputs.demo }}" = "true" ]; then
+            python3 monitor.py --config config.json --demo
+          else
+            for i in $(seq 1 8); do
+              echo "--- Check $i / 8 ---"
+              python3 monitor.py --config config.json --state state.json --drops drops.json --once
+              if [ "$i" -lt 8 ]; then
+                sleep 30
+              fi
+            done
+          fi
+
+      - name: Save updated stock state
+        if: always() && hashFiles('state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: supreme-state-${{ github.run_id }}
+
+      - name: Commit drops.json if changed
+        if: "${{ github.event.inputs.demo != 'true' }}"
+        run: |
+          if [ -n "$(git status --porcelain drops.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add drops.json
+            git commit -m "chore: auto update drops.json with image URLs"
+            git push
+          fi
