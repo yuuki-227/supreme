@@ -1,0 +1,30 @@
+{
+  "store_url": "https://jp.supreme.com",
+  "collections": ["all"],
+  "interval_seconds": 30,
+  "webhooks": {
+    "discord": "",
+    "slack": ""
+  },
+  "desktop_bell": true,
+  "rules": [
+    {
+      "name": "Satin Appliqué パーカー",
+      "enabled": true,
+      "category": "Sweatshirts",
+      "keywords": ["Satin Appliqué", "Zip Up Hooded"],
+      "exclude_keywords": [],
+      "sizes": ["Medium", "Large"],
+      "max_price_jpy": 35000
+    },
+    {
+      "name": "Satin Appliqué スウェットパンツ",
+      "enabled": true,
+      "category": "Pants",
+      "keywords": ["Sweatpant"],
+      "exclude_keywords": [],
+      "sizes": ["Medium", "Large"],
+      "max_price_jpy": 30000
+    }
+  ]
+}
